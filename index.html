@@ -272,15 +272,35 @@
     position:sticky; top:0; z-index:6; margin:0 -18px; padding:calc(env(safe-area-inset-top) + 8px) 18px 10px;
     background:var(--bg); border-bottom:1px solid var(--line);
   }
-  .tabs{display:grid; grid-template-columns:repeat(10,1fr); gap:4px; margin-bottom:8px;}
-  .tab{
-    height:38px; padding:0; border-radius:7px; border:1px solid var(--line); background:rgba(255,255,255,0.04);
-    color:var(--dim); font-family:'Teko'; font-weight:600; font-size:18px;
+  .guessing{padding-bottom:150px !important;}
+  .seg{display:grid; gap:6px; margin-bottom:8px;}
+  .seg button{
+    min-height:42px; padding:0 2px; border-radius:8px; border:1px solid var(--line); background:rgba(255,255,255,0.05);
+    color:var(--white); font:700 13px 'Noto Sans JP'; touch-action:manipulation;
   }
-  .tab.part{border-color:var(--gold); color:var(--gold);}
-  .tab.done{background:rgba(198,255,77,0.2); border-color:var(--led-dim); color:var(--led);}
-  .tab.cur{background:var(--paper); border-color:var(--paper); color:var(--ink);}
-  .now{display:grid; grid-template-columns:repeat(3,1fr); gap:6px;}
+  .seg button.on{background:var(--led); border-color:var(--led); color:#0A2A16;}
+  .seg.types{grid-template-columns:2fr 1.1fr 1.1fr;}
+  .seg.pos{grid-template-columns:repeat(6,1fr);}
+  .seg.pos button{font-size:12px;}
+  .multi{display:flex; align-items:center; gap:10px; min-height:44px; font-size:14px; font-weight:700;}
+  .multi input{width:24px; height:24px; margin:0; accent-color:var(--led);}
+  .hint{font-size:12px; line-height:1.6; color:var(--dim); margin:2px 0 10px;}
+  .tk{display:flex; align-items:center; gap:8px; padding:8px 0; border-top:1px solid var(--line);}
+  .tk-main{flex:1; min-width:0; font-size:12.5px; line-height:1.6; overflow-wrap:anywhere;}
+  .tk-main b{color:var(--gold);}
+  .tk-head{font-size:13px; font-weight:700; margin-bottom:6px;}
+  .status{text-align:center; font-size:13px; font-weight:700; margin-bottom:8px;}
+  .guessing .fixed-bar{background:var(--bg); border-top:1px solid var(--line);}
+  .status.over, .status.over em{color:#FF8CA0;}
+  .sheet-top>*{white-space:nowrap;}
+  .sheet-top span{font-size:13px;}
+  .status em{font-style:normal; color:var(--led); font-size:16px;}
+  .res-col{display:flex; gap:8px; margin-top:8px; align-items:flex-start;}
+  .res-col>span{flex:none; width:44px; font-size:12px; color:var(--dim); padding-top:5px;}
+  .res-chips{display:flex; flex-wrap:wrap; gap:5px;}
+  .rc{font-size:12px; padding:4px 8px; border-radius:7px; background:rgba(255,255,255,0.05); border:1px solid transparent;}
+  .rc.hit{border-color:var(--led); color:var(--led); font-weight:700;}
+  .now{display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:6px;}
   .now div{
     background:rgba(0,0,0,0.3); border-radius:7px; padding:5px 6px; font-size:12px; font-weight:700;
     white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
@@ -298,7 +318,7 @@
   .sheet-top{display:flex; align-items:center; justify-content:space-between; border:1.5px solid var(--ink); padding:4px 8px;}
   .sheet-top b{font-size:16px; letter-spacing:0.12em;}
   .sheet-top button{border:none; background:transparent; color:var(--ink); font:500 12px 'Noto Sans JP'; padding:8px 0 8px 12px; text-decoration:underline;}
-  .mk-row{display:grid; grid-template-columns:1fr 46px 46px 46px; align-items:center; border:solid var(--ink); border-width:0 1.5px;}
+  .mk-row{display:grid; grid-template-columns:1fr repeat(var(--n),46px); align-items:center; border:solid var(--ink); border-width:0 1.5px;}
   .mk-row + .mk-row{border-top:1px solid rgba(200,69,47,0.28);}
   .mk-row:last-child{border-bottom:1.5px solid var(--ink);}
   .mk-head{background:var(--ink); color:var(--paper); font-size:12.5px; font-weight:700; text-align:center; padding:5px 0;}
@@ -318,7 +338,8 @@
   }
   .foot-row{display:flex; gap:8px;}
   .foot-row .btn{padding-left:8px; padding-right:8px; white-space:nowrap;}
-  .btn-next{flex:0 0 38%; background:var(--panel2); color:var(--white); border:1px solid var(--led-dim);}
+  .btn-next:disabled{opacity:0.4;}
+  .btn-next{flex:0 0 40%; background:var(--panel2); color:var(--white); border:1px solid var(--led-dim);}
 
   .empty-note{font-size:12px; color:#5C7A6A; text-align:center; padding:10px 0;}
 </style>
@@ -385,24 +406,66 @@ const SUGGESTIONS = [
 let screen = 'roster';        // roster | setup | ready | guess | reveal
 let round = 1;
 let answer = { title:'', order:[null,null,null] };
-let predictions = [];         // filled on entering guess screen
-const PRED_COUNT = 10;       // 買い目の数
-let curPred = 0;              // 表示中の買い目
+let tickets = [];             // 追加済みの買い目
+let draft = null;             // マーク中の買い目
+const POINT_MAX = 30;         // 1人が買える合計点数
 let guestMsg = '';
 
-let picker = null; // {mode:'answer'|'pred', predIndex, slotIndex}
+let picker = null; // {slotIndex}
 let revealStage = 0;      // 0..3 = how many of 1st/2nd/3rd have been revealed
 let resultsShown = false; // whether prediction judging is shown
 
 /* ---------------- helpers ---------------- */
-function usedInSet(mode, predIndex, excludeSlot){
-  const arr = mode==='answer' ? answer.order : predictions[predIndex].order;
-  return arr.filter((v,i)=> v!==null && i!==excludeSlot);
+function usedInSet(excludeSlot){
+  return answer.order.filter((v,i)=> v!==null && i!==excludeSlot);
 }
 
-function newPredictions(){
-  predictions = Array.from({length:PRED_COUNT}, ()=>({order:[null,null,null]}));
+/* ---------------- 買い目 ----------------
+   type: form=通常・フォーメーション / box=ボックス / naga=ながし
+   cols: 列ごとの番号（ながしは 軸, (軸,) 相手 の順） */
+const TYPE_LABEL = { form:'通常・フォーメーション', box:'ボックス', naga:'ながし' };
+const POSITIONS = [[0],[1],[2],[0,1],[0,2],[1,2]];   // ながしの軸の着順
+const posLabel = p => p.map(x=>x+1).join('・')+'着';
+
+function newDraft(type='form'){
+  return { type, pos:[0], multi:false, cols: type==='form' ? [[],[],[]] : type==='box' ? [[]] : [[],[]] };
 }
+function colLabels(t){
+  if(t.type==='form') return ['1着','2着','3着'];
+  if(t.type==='box') return ['選択'];
+  return [...t.pos.map(p=>`${p+1}着軸`), '相手'];
+}
+function isAxis(t, c){ return t.type==='naga' && c<t.pos.length; }
+
+/* 1着・2着・3着それぞれの候補に直す */
+function lanes(t){
+  if(t.type==='form') return t.cols;
+  if(t.type==='box') return [t.cols[0],t.cols[0],t.cols[0]];
+  const opp = t.cols[t.cols.length-1];
+  return [0,1,2].map(p=>{ const k=t.pos.indexOf(p); return k<0 ? opp : t.cols[k]; });
+}
+const PERMS = [[0,1,2],[0,2,1],[1,0,2],[1,2,0],[2,0,1],[2,1,0]];
+function permHit(t, order){
+  const L = lanes(t);
+  return PERMS.some(pm=>pm.every((k,i)=>L[i].includes(order[k])));
+}
+function isHit(t, order){
+  return t.multi ? permHit(t, order) : lanes(t).every((l,i)=>l.includes(order[i]));
+}
+function points(t){
+  const [A,B,C] = lanes(t);
+  let n = 0;
+  A.forEach(a=>B.forEach(b=>{ if(a!==b) C.forEach(c=>{ if(c!==a && c!==b) n++; }); }));
+  return t.multi ? n*(t.pos.length===1 ? 3 : 6) : n;
+}
+function typeName(t){
+  if(t.type==='form') return t.cols.every(c=>c.length===1) ? '通常' : 'フォーメーション';
+  if(t.type==='box') return 'ボックス';
+  return posLabel(t.pos)+'ながし'+(t.multi?'マルチ':'');
+}
+/* 発表に使う買い目：追加済み＋マーク中（成立しているもの） */
+function allTickets(){ return points(draft)>0 ? [...tickets, draft] : tickets; }
+function sumPoints(list){ return list.reduce((a,t)=>a+points(t),0); }
 
 /* ---------------- render root ---------------- */
 let lastScreen = null;
@@ -459,9 +522,13 @@ function footer(){
     return `<div class="fixed-bar"><button class="btn btn-primary" id="btnToGuess">予想スタート ▶</button></div>`;
   }
   if(screen==='guess'){
-    const n = predictions.filter(isDone).length;
-    const next = curPred<PRED_COUNT-1 ? `<button class="btn btn-next" id="btnNext">次の買い目</button>` : '';
-    return `<div class="fixed-bar"><div class="foot-row">${next}<button class="btn btn-primary" id="btnReveal" ${n?'':'disabled'}>${n?n+'通りで':''}正解発表へ ▶</button></div></div>`;
+    const p = points(draft), total = sumPoints(allTickets()), over = total>POINT_MAX;
+    const msg = over ? `${POINT_MAX}点まで：あと${total-POINT_MAX}点減らしてください（今 ${total}点）`
+      : `組み合わせ <em>${p}</em> 点 ／ 合計 <em>${total}</em> / ${POINT_MAX}点`;
+    return `<div class="fixed-bar">
+      <div class="status ${over?'over':''}">${msg}</div>
+      <div class="foot-row"><button class="btn btn-next" id="btnAdd" ${p && !over?'':'disabled'}>＋ 買い目追加</button><button class="btn btn-primary" id="btnReveal" ${total && !over?'':'disabled'}>正解発表へ ▶</button></div>
+    </div>`;
   }
   if(screen==='reveal'){
     if(!resultsShown){
@@ -478,7 +545,7 @@ function rosterScreen(){
   let html = `<div class="content">
     <div class="panel">
       <h2>◆ RULES</h2>
-      <p class="lead">出題者がメンバーのランキングお題を決めて1〜3位を予想。回答者はマークシートで10通りまで3連単（1着・2着・3着を着順どおりに予想）にチャレンジ。全員的中したら勝ち！飲み会のノリでどうぞ🍻</p>
+      <p class="lead">出題者がメンバーのランキングお題を決めて1〜3位を予想。回答者はマークシートで3連単（1着・2着・3着を着順どおりに予想）にチャレンジ。フォーメーション・ボックス・ながし（マルチ）も使えて、合計30点まで買えます。全員的中したら勝ち！飲み会のノリでどうぞ🍻</p>
     </div>`;
   activeUnits().filter(u=>u!==GUEST_UNIT).forEach(u=>{
     html += `<div class="unit-block ${u.cls}">
@@ -532,17 +599,17 @@ function removeGuest(i){
   render();
 }
 
-function slotHtml(mode, predIndex, slotIndex, order){
+function slotHtml(slotIndex, order){
   const rankLabel = ['1着','2着','3着'][slotIndex];
   const val = order[slotIndex];
   if(val===null){
-    return `<div class="slot empty" data-mode="${mode}" data-pred="${predIndex}" data-slot="${slotIndex}">
+    return `<div class="slot empty" data-slot="${slotIndex}">
       <div class="rank">${rankLabel}</div>
       <div class="plus">＋</div>
     </div>`;
   }
   const h = horse(val);
-  return `<div class="slot filled ${h.cls}" data-mode="${mode}" data-pred="${predIndex}" data-slot="${slotIndex}">
+  return `<div class="slot filled ${h.cls}" data-slot="${slotIndex}">
     <div class="rank">${rankLabel}</div>
     <div class="badge num ${h.cls}">${h.num}</div>
     <div class="val">${escapeHtml(h.name)}</div>
@@ -566,9 +633,9 @@ function setupScreen(){
       <h2>1〜3位を選ぶ</h2>
       <p class="lead">回答者に見られないうちに決めてください。</p>
       <div class="slot-row">
-        ${slotHtml('answer', 0, 0, answer.order)}
-        ${slotHtml('answer', 0, 1, answer.order)}
-        ${slotHtml('answer', 0, 2, answer.order)}
+        ${slotHtml(0, answer.order)}
+        ${slotHtml(1, answer.order)}
+        ${slotHtml(2, answer.order)}
       </div>
     </div>
     <button class="btn btn-ghost" id="btnToRoster">◀ 出馬表に戻る（メンバー追加）</button>
@@ -585,62 +652,94 @@ function readyScreen(){
   </div>`;
 }
 
+const HINTS = {
+  form:'着順ごとにマークします。1人ずつなら通常の1点、複数マークするとフォーメーションになります。',
+  box:'3人以上をマークすると、その中の1〜3着の並びをすべて買います。',
+  naga:'軸を決めて、残りの着順に入る相手を選びます。',
+  multi:'マルチ：軸と相手の着順を入れ替えた組み合わせもすべて買います。'
+};
+
 function guessScreen(){
+  const labels = colLabels(draft);
   let html = `<div class="content">
     <div class="panel" style="padding:14px 16px;">
       <div style="font-size:11px; color:var(--dim); letter-spacing:0.1em; margin-bottom:4px;">TITLE</div>
       <div style="font-size:15.5px; font-weight:700;">「${escapeHtml(answer.title)}」</div>
-    </div>
-    <p class="lead" style="margin:0 0 6px;">1着・2着・3着を1人ずつマークしてください。買い目は10通りまで。3つそろった買い目だけが有効です。</p>
-    <div id="sheetTop"></div>
+    </div>`;
+  if(tickets.length){
+    html += `<div class="panel" style="padding:14px 16px 8px;"><div class="tk-head">追加済みの買い目　${tickets.length}件・${sumPoints(tickets)}/${POINT_MAX}点</div>
+      ${tickets.map((t,i)=>`<div class="tk"><div class="tk-main"><b>${typeName(t)}</b>　${points(t)}点<br>${colLabels(t).map((l,c)=>`${l} ${t.cols[c].join(',')}`).join(' ／ ')}</div><button class="guest-del tk-del" data-i="${i}" aria-label="買い目${i+1}を削除">×</button></div>`).join('')}
+    </div>`;
+  }
+  html += `<div id="sheetTop"></div>
+    <div class="seg types">${Object.keys(TYPE_LABEL).map(k=>`<button data-type="${k}" class="${draft.type===k?'on':''}" aria-pressed="${draft.type===k}">${k==='form'?'通常・<wbr>フォーメーション':TYPE_LABEL[k]}</button>`).join('')}</div>`;
+  if(draft.type==='naga'){
+    html += `<div class="seg pos">${POSITIONS.map((p,i)=>{
+      const on = p.join()===draft.pos.join();
+      return `<button data-pos="${i}" class="${on?'on':''}" aria-pressed="${on}">${posLabel(p)}</button>`; }).join('')}</div>
+      <label class="multi"><input type="checkbox" id="multiChk" ${draft.multi?'checked':''}>マルチ</label>`;
+  }
+  html += `<div class="hint">${HINTS[draft.multi?'multi':draft.type]}</div>
     <div class="bet-bar" id="betBar">${betBar()}</div>
-    <div class="sheet">
-      <div class="sheet-top"><b>3連単</b><span>買い目 ${curPred+1}</span><button id="btnClear">マークを消す</button></div>`;
-  const order = predictions[curPred].order;
+    <div class="sheet" style="--n:${labels.length}">
+      <div class="sheet-top"><b>3連単</b><span>${TYPE_LABEL[draft.type]}${draft.multi?'マルチ':''}</span><button id="btnClear">マークを消す</button></div>`;
   activeUnits().forEach(u=>{
-    html += `<div class="mk-row mk-head"><span>${u.label}</span><span>1着</span><span>2着</span><span>3着</span></div>`;
+    html += `<div class="mk-row mk-head"><span>${u.label}</span>${labels.map(l=>`<span>${l}</span>`).join('')}</div>`;
     HORSES.filter(h=>h.unit===u.key).forEach(h=>{
-      html += `<div class="mk-row"><div class="mk-name">${escapeHtml(h.name)}</div>${[0,1,2].map(si=>
-        `<button class="mk ${order[si]===h.num?'on':''}" data-num="${h.num}" data-si="${si}" aria-pressed="${order[si]===h.num}" aria-label="${escapeHtml(h.name)} ${si+1}着"><i>${h.num}</i></button>`).join('')}</div>`;
+      html += `<div class="mk-row"><div class="mk-name">${escapeHtml(h.name)}</div>${labels.map((l,c)=>{
+        const on = draft.cols[c].includes(h.num);
+        return `<button class="mk ${on?'on':''}" data-num="${h.num}" data-c="${c}" aria-pressed="${on}" aria-label="${escapeHtml(h.name)} ${l}"><i>${h.num}</i></button>`; }).join('')}</div>`;
     });
   });
   html += `</div></div>`;
   return html;
 }
 
-function isDone(p){ return p.order.every(v=>v!==null); }
-
 function betBar(){
-  return `<div class="tabs">${predictions.map((p,i)=>{
-      const st = isDone(p) ? 'done' : (p.order.some(v=>v!==null) ? 'part' : '');
-      return `<button class="tab ${st} ${i===curPred?'cur':''}" data-i="${i}" aria-label="買い目${i+1}">${i+1}</button>`;
-    }).join('')}</div>
-    <div class="now">${predictions[curPred].order.map((v,i)=>`<div><small>${i+1}着</small>${v===null?'―':v+' '+escapeHtml(horse(v).name)}</div>`).join('')}</div>`;
+  return `<div class="now">${colLabels(draft).map((l,c)=>{
+    const v = draft.cols[c];
+    const txt = !v.length ? '―' : v.length===1 ? v[0]+' '+escapeHtml(horse(v[0]).name) : v.join(',');
+    return `<div><small>${l}${v.length>1?`（${v.length}人）`:''}</small>${txt}</div>`;
+  }).join('')}</div>`;
 }
 
-function goPred(i){
-  curPred = i;
-  render();
-  const y = document.getElementById('sheetTop').getBoundingClientRect().top + window.scrollY;
-  if(window.scrollY>y) window.scrollTo(0,y);
-}
-
-/* マークの付け外し：各着順に1人、同じ人は1つの着順だけ */
-function toggleMark(num, si){
-  const order = predictions[curPred].order;
-  if(order[si]===num) order[si] = null;
+function toggleMark(num, c){
+  const cols = draft.cols, on = cols[c].includes(num);
+  if(on) cols[c] = cols[c].filter(x=>x!==num);
   else {
-    const old = order.indexOf(num);
-    if(old>=0) order[old] = null;
-    order[si] = num;
+    // ながしは軸が各1人、同じ人を軸と相手の両方には置けない
+    if(draft.type==='naga') cols.forEach((col,k)=>{ cols[k] = col.filter(x=>x!==num); });
+    cols[c] = isAxis(draft,c) ? [num] : [...cols[c], num].sort((a,b)=>a-b);
   }
   refreshGuess();
 }
 
+function setType(type){
+  if(type===draft.type) return;
+  draft = newDraft(type);
+  render();
+}
+
+function setPos(p){
+  const opp = draft.cols[draft.cols.length-1], axes = draft.cols.slice(0,-1);
+  draft.cols = [...p.map((_,k)=>axes[k] || []), opp];
+  draft.pos = p;
+  render();
+}
+
+function addTicket(){
+  if(!points(draft) || sumPoints(allTickets())>POINT_MAX) return;
+  tickets.push(draft);
+  const next = newDraft(draft.type);
+  if(draft.type==='naga'){ next.pos = draft.pos; next.multi = draft.multi; next.cols = [...draft.pos.map(()=>[]), []]; }
+  draft = next;
+  render();
+  window.scrollTo(0,0);
+}
+
 function refreshGuess(){
-  const order = predictions[curPred].order;
   document.querySelectorAll('.mk').forEach(b=>{
-    const on = order[+b.dataset.si]===+b.dataset.num;
+    const on = draft.cols[+b.dataset.c].includes(+b.dataset.num);
     b.classList.toggle('on', on);
     b.setAttribute('aria-pressed', on);
   });
@@ -650,10 +749,11 @@ function refreshGuess(){
 }
 
 function bindGuessBars(){
-  document.querySelectorAll('.tab').forEach(t=>{ t.onclick = ()=>goPred(+t.dataset.i); });
-  const next = document.getElementById('btnNext');
-  if(next) next.onclick = ()=>goPred(curPred+1);
-  document.getElementById('btnReveal').onclick = ()=>{ revealStage=0; resultsShown=false; screen='reveal'; render(); };
+  document.getElementById('btnAdd').onclick = addTicket;
+  document.getElementById('btnReveal').onclick = ()=>{
+    tickets = allTickets(); draft = newDraft();
+    revealStage=0; resultsShown=false; screen='reveal'; render();
+  };
 }
 
 function revealScreen(){
@@ -691,50 +791,33 @@ function revealScreen(){
     </div>`;
 
   if(resultsShown){
-    const validPreds = predictions.filter(p=>p.order.every(v=>v!==null));
-    const hitExact = validPreds.filter(p=> p.order[0]===answer.order[0] && p.order[1]===answer.order[1] && p.order[2]===answer.order[2] ).length;
-
+    const hits = tickets.filter(t=>isHit(t, answer.order)).length;
     html += `<div class="panel" style="text-align:center;">
-      <div class="summary-line" style="justify-content:center; gap:10px; margin-bottom:0;">
-        <span class="big">${hitExact}</span><span class="small">／ ${validPreds.length} 通り的中</span>
-      </div>
+      <div style="font-size:26px; font-weight:900; color:${hits?'var(--led)':'var(--dim)'};">${hits?'的中！':'はずれ…'}</div>
+      <div style="font-size:13px; color:var(--dim); margin-top:4px;">${tickets.length}件・計${sumPoints(tickets)}点で勝負</div>
     </div>`;
 
-    predictions.forEach((p, i)=>{
-      if(!p.order.every(v=>v!==null)) return;
-      const exact = p.order[0]===answer.order[0] && p.order[1]===answer.order[1] && p.order[2]===answer.order[2];
-      const box = !exact && sameSet(p.order, answer.order);
-      const stampCls = exact ? 'hit' : (box ? 'box' : 'miss');
-      const stampText = exact ? '的中！' : (box ? '着順違い' : 'はずれ');
+    tickets.forEach((t, i)=>{
+      const hit = isHit(t, answer.order), near = !hit && permHit(t, answer.order);
+      const L = colLabels(t);
       html += `<div class="pred-card">
-        <div class="stamp ${stampCls}">${stampText}</div>
-        <div class="pred-label"><span class="n">${i+1}</span>買い目 ${i+1}</div>
-        <div class="slot-row">
-          ${p.order.map((v,si)=>{
-            const h = horse(v);
-            const correct = v===answer.order[si];
-            return `<div class="slot filled ${h.cls}" style="${correct?'box-shadow:0 0 0 2px var(--led) inset;':''}">
-              <div class="rank">${['1着','2着','3着'][si]}</div>
-              <div class="badge num ${h.cls}">${h.num}</div>
-              <div class="val">${escapeHtml(h.name)}</div>
-            </div>`;
-          }).join('')}
-        </div>
+        <div class="stamp ${hit?'hit':near?'box':'miss'}">${hit?'的中！':near?'着順違い':'はずれ'}</div>
+        <div class="pred-label" style="padding-right:80px;"><span class="n">${i+1}</span>${typeName(t)}</div>
+        <div style="font-size:12px; color:var(--dim);">${points(t)}点</div>
+        ${L.map((l,c)=>`<div class="res-col"><span>${l}</span><div class="res-chips">${t.cols[c].map(v=>{
+          // 着順が決まっている列はその着順の正解だけ、それ以外は3着以内なら光らせる
+          const place = t.multi || t.type==='box' ? -1 : t.type==='form' ? c : (isAxis(t,c) ? t.pos[c] : -2);
+          const ok = place>=0 ? answer.order[place]===v
+            : place===-1 ? answer.order.includes(v)
+            : answer.order.some((a,p)=>a===v && !t.pos.includes(p));
+          return `<div class="rc ${ok?'hit':''}">${v} ${escapeHtml(horse(v).name)}</div>`;
+        }).join('')}</div></div>`).join('')}
       </div>`;
     });
-
-    if(validPreds.length===0){
-      html += `<div class="empty-note">予想が入力されていません</div>`;
-    }
   }
 
   html += `</div>`;
   return html;
-}
-
-function sameSet(a,b){
-  const sa=[...a].sort().join(','), sb=[...b].sort().join(',');
-  return sa===sb;
 }
 
 function escapeHtml(s){
@@ -757,8 +840,13 @@ function attachEvents(){
 
   if(screen==='guess'){
     bindGuessBars();
-    document.querySelectorAll('.mk').forEach(b=>{ b.onclick = ()=>toggleMark(+b.dataset.num, +b.dataset.si); });
-    document.getElementById('btnClear').onclick = ()=>{ predictions[curPred].order=[null,null,null]; refreshGuess(); };
+    document.querySelectorAll('.mk').forEach(b=>{ b.onclick = ()=>toggleMark(+b.dataset.num, +b.dataset.c); });
+    document.querySelectorAll('[data-type]').forEach(b=>{ b.onclick = ()=>setType(b.dataset.type); });
+    document.querySelectorAll('[data-pos]').forEach(b=>{ b.onclick = ()=>setPos(POSITIONS[+b.dataset.pos]); });
+    document.querySelectorAll('.tk-del').forEach(b=>{ b.onclick = ()=>{ tickets.splice(+b.dataset.i,1); render(); }; });
+    const mc = document.getElementById('multiChk');
+    if(mc) mc.onchange = ()=>{ draft.multi = mc.checked; render(); };
+    document.getElementById('btnClear').onclick = ()=>{ draft.cols = draft.cols.map(()=>[]); refreshGuess(); };
   }
 
   const titleInput = document.getElementById('titleInput');
@@ -769,20 +857,13 @@ function attachEvents(){
     c.onclick = ()=>{ answer.title = c.getAttribute('data-title'); render(); };
   });
 
-  document.querySelectorAll('.slot[data-mode]').forEach(s=>{
-    s.onclick = ()=>{
-      const mode = s.getAttribute('data-mode');
-      const predIndex = parseInt(s.getAttribute('data-pred'));
-      const slotIndex = parseInt(s.getAttribute('data-slot'));
-      openPicker(mode, predIndex, slotIndex);
-    };
-  });
+  document.querySelectorAll('.slot').forEach(b=>{ b.onclick = ()=>openPicker(+b.dataset.slot); });
 
   const btnToReady = document.getElementById('btnToReady');
   if(btnToReady) btnToReady.onclick = ()=>{ screen='ready'; render(); };
 
   const btnToGuess = document.getElementById('btnToGuess');
-  if(btnToGuess) btnToGuess.onclick = ()=>{ newPredictions(); curPred=0; screen='guess'; render(); };
+  if(btnToGuess) btnToGuess.onclick = ()=>{ tickets=[]; draft=newDraft(); screen='guess'; render(); };
 
   const btnRevealStep = document.getElementById('btnRevealStep');
   if(btnRevealStep) btnRevealStep.onclick = ()=>{
@@ -794,7 +875,7 @@ function attachEvents(){
   if(btnAgain) btnAgain.onclick = ()=>{
     round += 1;
     answer = { title:'', order:[null,null,null] };
-    predictions = [];
+    tickets = []; draft = null;
     revealStage = 0; resultsShown = false;
     screen='setup'; render();
   };
@@ -809,12 +890,12 @@ function updateFooterOnly(){
 }
 
 /* ---------------- picker overlay ---------------- */
-function openPicker(mode, predIndex, slotIndex){
-  picker = {mode, predIndex, slotIndex};
+function openPicker(slotIndex){
+  picker = {slotIndex};
   const rankLabel = ['1着','2着','3着'][slotIndex];
   document.getElementById('ovTitle').textContent = rankLabel + 'を選ぶ';
-  const used = usedInSet(mode, predIndex, slotIndex);
-  const currentVal = (mode==='answer' ? answer.order : predictions[predIndex].order)[slotIndex];
+  const used = usedInSet(slotIndex);
+  const currentVal = answer.order[slotIndex];
 
   let html = '';
   activeUnits().forEach(u=>{
@@ -833,8 +914,7 @@ function openPicker(mode, predIndex, slotIndex){
     if(item.classList.contains('disabled')) return;
     item.onclick = ()=>{
       const num = parseInt(item.getAttribute('data-num'));
-      if(picker.mode==='answer'){ answer.order[picker.slotIndex] = num; }
-      else { predictions[picker.predIndex].order[picker.slotIndex] = num; }
+      answer.order[picker.slotIndex] = num;
       closePicker();
       render();
     };
