@@ -247,6 +247,27 @@
   .summary-line .big{font-size:30px; color:var(--led);}
   .summary-line .small{font-size:13px; color:var(--dim);}
 
+  /* ---- Mode select ---- */
+  .mode-card{
+    display:block; width:100%; text-align:left; padding:20px 18px; margin-bottom:14px; border-radius:14px;
+    border:1.5px solid var(--led-dim); background:linear-gradient(180deg, var(--panel2), var(--panel));
+    color:var(--white); font-family:'Noto Sans JP'; touch-action:manipulation;
+  }
+  .mode-card.custom{border-color:var(--guest);}
+  .mode-card:active{transform:translateY(1px);}
+  .mode-card b{display:block; font-size:20px; color:var(--led); margin-bottom:6px;}
+  .mode-card.custom b{color:var(--guest);}
+  .mode-card span{display:block; font-size:13px; line-height:1.7; color:var(--dim);}
+  .bulk{margin:0 0 14px; font-size:13px; color:var(--dim);}
+  .bulk summary{padding:10px 0; cursor:pointer;}
+  .bulk textarea{
+    width:100%; height:130px; padding:12px; border-radius:10px; border:1px solid var(--line); resize:vertical;
+    background:rgba(0,0,0,0.25); color:var(--white); font:16px/1.6 'Noto Sans JP';
+  }
+  .bulk textarea::placeholder{color:#7F9C8C;}
+  .bulk .btn{margin-top:8px; padding:12px;}
+  .roster-foot{display:grid; gap:10px; margin-top:18px;}
+
   /* ---- Guest entry ---- */
   .guest-form{display:flex; gap:8px; margin-bottom:8px;}
   .guest-form input{
@@ -372,18 +393,26 @@ const UNITS = [
   ]}
 ];
 
-/* 追加メンバー（最大10人、この端末のブラウザに保存） */
-const GUEST_MAX = 10;
-const GUEST_KEY = 'inoi-joy-quiz-guests';
-const GUEST_UNIT = { key:'guest', label:'追加メンバー', cls:'unit-guest', members:[] };
-try{
-  const saved = JSON.parse(localStorage.getItem(GUEST_KEY));
-  if(Array.isArray(saved)) GUEST_UNIT.members = saved.filter(x=>typeof x==='string' && x.trim()).slice(0, GUEST_MAX);
-}catch(e){}
-function saveGuests(){
-  try{ localStorage.setItem(GUEST_KEY, JSON.stringify(GUEST_UNIT.members)); }catch(e){}
+/* 自分で入力した名前（この端末のブラウザに保存）
+   guest = イコノイジョイモードの追加メンバー / custom = カスタムモードの出馬表 */
+const GUEST_UNIT  = { key:'guest',  label:'追加メンバー', cls:'unit-guest', max:10, store:'inoi-joy-quiz-guests', members:[] };
+const CUSTOM_UNIT = { key:'custom', label:'出走メンバー', cls:'unit-guest', max:50, store:'inoi-joy-quiz-custom', members:[] };
+[GUEST_UNIT, CUSTOM_UNIT].forEach(u=>{
+  try{
+    const saved = JSON.parse(localStorage.getItem(u.store));
+    if(Array.isArray(saved)) u.members = saved.filter(x=>typeof x==='string' && x.trim()).slice(0, u.max);
+  }catch(e){}
+});
+let mode = 'inoi';            // inoi | custom
+function editUnit(){ return mode==='custom' ? CUSTOM_UNIT : GUEST_UNIT; }
+function saveNames(){
+  const u = editUnit();
+  try{ localStorage.setItem(u.store, JSON.stringify(u.members)); }catch(e){}
 }
-function activeUnits(){ return GUEST_UNIT.members.length ? [...UNITS, GUEST_UNIT] : UNITS; }
+function activeUnits(){
+  if(mode==='custom') return [CUSTOM_UNIT];
+  return GUEST_UNIT.members.length ? [...UNITS, GUEST_UNIT] : UNITS;
+}
 
 let HORSES = [];
 function buildHorses(){
@@ -403,7 +432,7 @@ const SUGGESTIONS = [
 ];
 
 /* ---------------- state ---------------- */
-let screen = 'roster';        // roster | setup | ready | guess | reveal
+let screen = 'mode';          // mode | roster | setup | ready | guess | reveal
 let round = 1;
 let answer = { title:'', order:[null,null,null] };
 let tickets = [];             // 追加済みの買い目
@@ -478,12 +507,13 @@ function render(){
 }
 
 function stepIndex(){
-  return {roster:0, setup:1, ready:1, guess:2, reveal:3}[screen];
+  return {mode:-1, roster:0, setup:1, ready:1, guess:2, reveal:3}[screen];
 }
 
 function header(){
   const titles = {
-    roster:['ENTRY LIST','出馬表'],
+    mode:['GAME MODE','3連単予想クイズ'],
+    roster:[mode==='custom'?'CUSTOM MODE':'ENTRY LIST','出馬表'],
     setup:['ROUND '+round,'出題する'],
     ready:['ROUND '+round,'回答者に渡す'],
     guess:['ROUND '+round,'3連単を予想'],
@@ -497,11 +527,12 @@ function header(){
   <div class="board-head">
     <div class="kicker">${kicker}</div>
     <h1 class="disp">${title}</h1>
-    <div class="steps">${dots}</div>
+    ${screen==='mode' ? '' : `<div class="steps">${dots}</div>`}
   </div>`;
 }
 
 function body(){
+  if(screen==='mode') return modeScreen();
   if(screen==='roster') return rosterScreen();
   if(screen==='setup') return setupScreen();
   if(screen==='ready') return readyScreen();
@@ -512,7 +543,7 @@ function body(){
 
 function footer(){
   if(screen==='roster'){
-    return `<div class="fixed-bar"><button class="btn btn-primary" id="btnStart">出題をはじめる ▶</button></div>`;
+    return `<div class="fixed-bar"><button class="btn btn-primary" id="btnStart" ${HORSES.length>=3?'':'disabled'}>${HORSES.length>=3?'出題をはじめる ▶':`あと${3-HORSES.length}人で始められます`}</button></div>`;
   }
   if(screen==='setup'){
     const ok = answer.title.trim().length>0 && answer.order.every(v=>v!==null);
@@ -541,59 +572,99 @@ function footer(){
 }
 
 /* ---------------- screens ---------------- */
+function modeScreen(){
+  const n = CUSTOM_UNIT.members.length;
+  return `<div class="content">
+    <p class="lead">遊ぶモードを選んでください。</p>
+    <button class="mode-card" data-mode="inoi"><b>イコノイジョイモード</b><span>＝LOVE・≠ME・≒JOYの${UNITS.reduce((a,u)=>a+u.members.length,0)}人で遊びます。10人まで追加もできます。</span></button>
+    <button class="mode-card custom" data-mode="custom"><b>カスタムモード</b><span>出馬表を1番から自分で作ります。友だちや職場のメンバー、食べ物など何でもOK。${n?`<br>前回の出馬表（${n}人）が残っています。`:''}</span></button>
+  </div>`;
+}
+
+function chooseMode(m){
+  mode = m;
+  buildHorses();
+  round = 1; guestMsg = '';
+  answer = { title:'', order:[null,null,null] };
+  tickets = []; draft = null;
+  screen = 'roster'; render();
+}
+
 function rosterScreen(){
+  const custom = mode==='custom';
   let html = `<div class="content">
     <div class="panel">
       <h2>◆ RULES</h2>
-      <p class="lead">出題者がメンバーのランキングお題を決めて1〜3位を予想。回答者はマークシートで3連単（1着・2着・3着を着順どおりに予想）にチャレンジ。フォーメーション・ボックス・ながし（マルチ）も使えて、合計30点まで買えます。全員的中したら勝ち！飲み会のノリでどうぞ🍻</p>
+      <p class="lead">出題者がメンバーのランキングお題を決めて1〜3位を予想。回答者はマークシートで3連単（1着・2着・3着を着順どおりに予想）にチャレンジ。フォーメーション・ボックス・ながし（マルチ）も使えて、合計${POINT_MAX}点まで買えます。的中したら勝ち！飲み会のノリでどうぞ🍻</p>
     </div>`;
-  activeUnits().filter(u=>u!==GUEST_UNIT).forEach(u=>{
+  if(!custom) UNITS.forEach(u=>{
     html += `<div class="unit-block ${u.cls}">
       <div class="unit-title"><span class="bar"></span>${u.label}</div>
       <div class="roster-grid">
-        ${u.members.map((name)=>{
-          const h = HORSES.find(hh=>hh.name===name && hh.unit===u.key);
-          return `<div class="horse"><div class="num">${h.num}</div><div class="name">${name}</div></div>`;
-        }).join('')}
+        ${HORSES.filter(h=>h.unit===u.key).map(h=>`<div class="horse"><div class="num">${h.num}</div><div class="name">${h.name}</div></div>`).join('')}
       </div>
     </div>`;
   });
-  html += guestBlock() + `</div>`;
+  html += nameBlock();
+  html += `<div class="roster-foot">
+      ${custom && CUSTOM_UNIT.members.length ? '<button class="btn btn-danger" id="btnWipe">出馬表をすべて消す</button>' : ''}
+      <button class="btn btn-ghost" id="btnToMode">◀ モード選択に戻る</button>
+    </div></div>`;
   return html;
 }
 
-function guestBlock(){
-  const g = GUEST_UNIT.members, full = g.length>=GUEST_MAX;
-  const msg = guestMsg || (full ? '上限の10人まで追加しました' : `あと${GUEST_MAX-g.length}人追加できます`);
+/* 名前の入力欄と一覧（追加メンバー／カスタム出馬表で共用） */
+function nameBlock(){
+  const u = editUnit(), n = u.members.length, full = n>=u.max;
+  const msg = guestMsg || (full ? `上限の${u.max}人まで追加しました`
+    : mode==='custom' && n<3 ? `${n+1}番の名前を入力してください（3人以上で始められます）` : `あと${u.max-n}人追加できます`);
   return `<div class="unit-block unit-guest" id="guestBlock">
-    <div class="unit-title"><span class="bar"></span>追加メンバー ${g.length}/${GUEST_MAX}</div>
+    <div class="unit-title"><span class="bar"></span>${u.label} ${n}/${u.max}</div>
     <div class="guest-form">
-      <input type="text" id="guestInput" maxlength="12" autocomplete="off" enterkeyhint="done" aria-label="追加する人の名前" placeholder="名前を入力" ${full?'disabled':''}>
+      <input type="text" id="guestInput" maxlength="12" autocomplete="off" enterkeyhint="done" aria-label="追加する名前" placeholder="名前を入力" ${full?'disabled':''}>
       <button id="guestAdd" ${full?'disabled':''}>追加</button>
     </div>
     <div class="guest-msg ${guestMsg?'err':''}">${msg}</div>
+    ${mode==='custom' && !full ? `<details class="bulk"><summary>まとめて入力する</summary>
+      <textarea id="bulkInput" aria-label="名前をまとめて入力" placeholder="1行に1人ずつ入力（貼り付けもOK）"></textarea>
+      <button class="btn btn-ghost" id="bulkAdd">まとめて追加</button></details>` : ''}
     <div class="roster-grid">
-      ${HORSES.filter(h=>h.unit==='guest').map((h,i)=>`<div class="horse"><div class="num">${h.num}</div><div class="name">${escapeHtml(h.name)}</div><button class="guest-del" data-i="${i}" aria-label="${escapeHtml(h.name)}を削除">×</button></div>`).join('')}
+      ${HORSES.filter(h=>h.unit===u.key).map((h,i)=>`<div class="horse"><div class="num">${h.num}</div><div class="name">${escapeHtml(h.name)}</div><button class="guest-del" data-i="${i}" aria-label="${escapeHtml(h.name)}を削除">×</button></div>`).join('')}
     </div>
   </div>`;
 }
 
+/* 追加できたら空文字、できなければ理由を返す */
+function tryAdd(name){
+  const u = editUnit(), key = x=>x.replace(/\s/g,'');
+  if(u.members.length>=u.max) return `上限の${u.max}人を超えた分`;
+  if(HORSES.some(h=>key(h.name)===key(name))) return '同じ名前';
+  u.members.push(name); buildHorses();
+  return '';
+}
+
 function addGuest(){
   const name = document.getElementById('guestInput').value.trim();
-  if(!name || GUEST_UNIT.members.length>=GUEST_MAX) return;
-  const key = x=>x.replace(/\s/g,'');
-  const dup = HORSES.some(h=>key(h.name)===key(name));
-  guestMsg = dup ? '同じ名前がすでに出馬表にあります' : '';
-  if(!dup){ GUEST_UNIT.members.push(name); saveGuests(); buildHorses(); }
-  render();
+  if(!name) return;
+  const err = tryAdd(name);
+  guestMsg = err ? '同じ名前がすでに出馬表にあります' : '';
+  saveNames(); render();
   const inp = document.getElementById('guestInput');
-  if(dup) inp.value = name;
+  if(err) inp.value = name;
   if(!inp.disabled) inp.focus();
 }
 
+function addBulk(){
+  const names = document.getElementById('bulkInput').value.split('\n').map(x=>x.trim().slice(0,12)).filter(Boolean);
+  if(!names.length) return;
+  const errs = names.map(tryAdd).filter(Boolean);
+  guestMsg = errs.length ? `${errs.length}人は追加していません（${[...new Set(errs)].join('・')}）` : '';
+  saveNames(); render();
+}
+
 function removeGuest(i){
-  GUEST_UNIT.members.splice(i,1);
-  saveGuests(); buildHorses();
+  editUnit().members.splice(i,1);
+  saveNames(); buildHorses();
   guestMsg = '';
   answer.order = [null,null,null];   // 番号が詰まるので選び直し
   render();
@@ -620,7 +691,7 @@ function setupScreen(){
   return `<div class="content">
     <div class="panel">
       <h2>お題を決める</h2>
-      <p class="lead">イコノイジョイメンバーで自由にランキングを作ってください。</p>
+      <p class="lead">${mode==='custom'?'出馬表の':'イコノイジョイ'}メンバーで自由にランキングを作ってください。</p>
       <div class="field">
         <label>ランキングお題</label>
         <input type="text" id="titleInput" placeholder="例：飲み会で一番はしゃぎそうランキング" value="${escapeHtml(answer.title)}">
@@ -638,7 +709,7 @@ function setupScreen(){
         ${slotHtml(2, answer.order)}
       </div>
     </div>
-    <button class="btn btn-ghost" id="btnToRoster">◀ 出馬表に戻る（メンバー追加）</button>
+    <button class="btn btn-ghost" id="btnToRoster">◀ 出馬表に戻る（メンバー追加・モード変更）</button>
   </div>`;
 }
 
@@ -835,6 +906,17 @@ function attachEvents(){
     guestInput.onkeydown = e=>{ if(e.key==='Enter' && !e.isComposing && e.keyCode!==229) addGuest(); };
     document.querySelectorAll('.guest-del').forEach(b=>{ b.onclick = ()=>removeGuest(+b.dataset.i); });
   }
+  document.querySelectorAll('[data-mode]').forEach(b=>{ b.onclick = ()=>chooseMode(b.dataset.mode); });
+  const btnToMode = document.getElementById('btnToMode');
+  if(btnToMode) btnToMode.onclick = ()=>{ screen='mode'; render(); };
+  const bulkAdd = document.getElementById('bulkAdd');
+  if(bulkAdd) bulkAdd.onclick = addBulk;
+  const btnWipe = document.getElementById('btnWipe');
+  if(btnWipe) btnWipe.onclick = ()=>{
+    if(!confirm('出馬表をすべて消しますか？')) return;
+    CUSTOM_UNIT.members = []; saveNames(); buildHorses();
+    guestMsg = ''; answer.order = [null,null,null]; render(); window.scrollTo(0,0);
+  };
   const btnToRoster = document.getElementById('btnToRoster');
   if(btnToRoster) btnToRoster.onclick = ()=>{ screen='roster'; render(); };
 
