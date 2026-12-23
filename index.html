@@ -22,6 +22,10 @@
     --me:#4DC3FF;
     --joy:#FFA23C;
     --danger:#FF4D6D;
+    --guest:#C79BFF;
+    --paper:#FBF6E7;
+    --ink:#C8452F;
+    --pencil:#23211F;
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
   html,body{margin:0;padding:0;height:100%;}
@@ -106,6 +110,8 @@
   .unit-love .bar{background:var(--love);}
   .unit-me .bar{background:var(--me);}
   .unit-joy .bar{background:var(--joy);}
+  .unit-guest .bar{background:var(--guest);}
+  .unit-guest .unit-title{color:var(--guest);}
   .unit-love .unit-title{color:var(--love);}
   .unit-me .unit-title{color:var(--me);}
   .unit-joy .unit-title{color:var(--joy);}
@@ -124,13 +130,18 @@
   .unit-love .num{background:var(--love); color:#3A0410;}
   .unit-me .num{background:var(--me); color:#032538;}
   .unit-joy .num{background:var(--joy); color:#3A1E00;}
-  .horse .name{font-size:12.5px; font-weight:500; line-height:1.3;}
+  .unit-guest .num{background:var(--guest); color:#25083F;}
+  .num.unit-love{background:var(--love); color:#3A0410;}
+  .num.unit-me{background:var(--me); color:#032538;}
+  .num.unit-joy{background:var(--joy); color:#3A1E00;}
+  .num.unit-guest{background:var(--guest); color:#25083F;}
+  .horse .name{flex:1; min-width:0; overflow-wrap:anywhere; font-size:12.5px; font-weight:500; line-height:1.3;}
 
   /* ---- Title input ---- */
   .field label{display:block; font-size:12px; color:var(--dim); margin-bottom:6px; letter-spacing:0.05em;}
   .field input[type=text]{
     width:100%; padding:14px; border-radius:10px; border:1px solid var(--line);
-    background:rgba(0,0,0,0.25); color:var(--white); font-size:15.5px; font-family:'Noto Sans JP';
+    background:rgba(0,0,0,0.25); color:var(--white); font-size:16px; font-family:'Noto Sans JP';
   }
   .field input[type=text]::placeholder{color:#5C7A6A;}
   .chips{display:flex; flex-wrap:wrap; gap:7px; margin-top:10px;}
@@ -236,6 +247,79 @@
   .summary-line .big{font-size:30px; color:var(--led);}
   .summary-line .small{font-size:13px; color:var(--dim);}
 
+  /* ---- Guest entry ---- */
+  .guest-form{display:flex; gap:8px; margin-bottom:8px;}
+  .guest-form input{
+    flex:1; min-width:0; padding:12px; border-radius:10px; border:1px solid var(--line);
+    background:rgba(0,0,0,0.25); color:var(--white); font-size:16px; font-family:'Noto Sans JP';
+  }
+  .guest-form input::placeholder{color:#7F9C8C;}
+  .guest-form button{
+    flex:none; padding:0 18px; border:none; border-radius:10px; background:var(--guest); color:#25083F;
+    font-family:'Noto Sans JP'; font-weight:700; font-size:15px;
+  }
+  .guest-form :disabled{opacity:0.4;}
+  .guest-msg{font-size:12px; color:var(--dim); margin-bottom:10px; min-height:18px;}
+  .guest-msg.err{color:#FF8CA0;}
+  .guest-del{
+    flex:none; width:36px; height:36px; margin:-5px -5px -5px 0; border:none; background:transparent;
+    color:var(--dim); font-size:18px;
+  }
+
+  /* ---- Mark sheet ---- */
+  .guessing .board-head{position:static;}
+  .bet-bar{
+    position:sticky; top:0; z-index:6; margin:0 -18px; padding:calc(env(safe-area-inset-top) + 8px) 18px 10px;
+    background:var(--bg); border-bottom:1px solid var(--line);
+  }
+  .tabs{display:grid; grid-template-columns:repeat(10,1fr); gap:4px; margin-bottom:8px;}
+  .tab{
+    height:38px; padding:0; border-radius:7px; border:1px solid var(--line); background:rgba(255,255,255,0.04);
+    color:var(--dim); font-family:'Teko'; font-weight:600; font-size:18px;
+  }
+  .tab.part{border-color:var(--gold); color:var(--gold);}
+  .tab.done{background:rgba(198,255,77,0.2); border-color:var(--led-dim); color:var(--led);}
+  .tab.cur{background:var(--paper); border-color:var(--paper); color:var(--ink);}
+  .now{display:grid; grid-template-columns:repeat(3,1fr); gap:6px;}
+  .now div{
+    background:rgba(0,0,0,0.3); border-radius:7px; padding:5px 6px; font-size:12px; font-weight:700;
+    white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+  .now small{display:block; font-size:10.5px; font-weight:500; color:var(--dim);}
+  .sheet{
+    margin-top:12px; background:var(--paper); color:var(--ink); border-radius:4px; padding:12px 10px 14px 24px;
+    position:relative; box-shadow:0 8px 24px rgba(0,0,0,0.35);
+  }
+  /* 読み取り用のタイミングマーク */
+  .sheet::before{
+    content:''; position:absolute; left:7px; top:14px; bottom:14px; width:9px;
+    background:repeating-linear-gradient(180deg, var(--pencil) 0 5px, transparent 5px 20px);
+  }
+  .sheet-top{display:flex; align-items:center; justify-content:space-between; border:1.5px solid var(--ink); padding:4px 8px;}
+  .sheet-top b{font-size:16px; letter-spacing:0.12em;}
+  .sheet-top button{border:none; background:transparent; color:var(--ink); font:500 12px 'Noto Sans JP'; padding:8px 0 8px 12px; text-decoration:underline;}
+  .mk-row{display:grid; grid-template-columns:1fr 46px 46px 46px; align-items:center; border:solid var(--ink); border-width:0 1.5px;}
+  .mk-row + .mk-row{border-top:1px solid rgba(200,69,47,0.28);}
+  .mk-row:last-child{border-bottom:1.5px solid var(--ink);}
+  .mk-head{background:var(--ink); color:var(--paper); font-size:12.5px; font-weight:700; text-align:center; padding:5px 0;}
+  .mk-head span:first-child{text-align:left; padding-left:8px;}
+  .mk-name{padding-left:8px; font-size:13.5px; font-weight:700; color:#3B2A22; line-height:1.25; overflow-wrap:anywhere;}
+  .mk{
+    height:42px; padding:0; border:none; border-left:1px solid rgba(200,69,47,0.28); background:transparent;
+    display:flex; align-items:center; justify-content:center; cursor:pointer; touch-action:manipulation;
+  }
+  .mk i{
+    width:21px; height:32px; border:1.5px solid var(--ink); border-radius:11px; font:600 15px/1 'Teko'; color:var(--ink);
+    display:flex; align-items:center; justify-content:center;
+  }
+  .mk.on i{
+    border-color:var(--pencil); color:#fff;
+    background:repeating-linear-gradient(112deg, #23211F 0 2px, #3A3734 2px 3px);
+  }
+  .foot-row{display:flex; gap:8px;}
+  .foot-row .btn{padding-left:8px; padding-right:8px; white-space:nowrap;}
+  .btn-next{flex:0 0 38%; background:var(--panel2); color:var(--white); border:1px solid var(--led-dim);}
+
   .empty-note{font-size:12px; color:#5C7A6A; text-align:center; padding:10px 0;}
 </style>
 </head>
@@ -258,7 +342,8 @@ const UNITS = [
   ]},
   { key:'me', label:'≠ME', cls:'unit-me', members:[
     '尾木 波菜','落合 希来里','蟹沢 萌子','河口 夏音','川中子 奈月心',
-    '櫻井 もも','鈴木 瞳美','谷崎 早耶','冨田 菜々風','永田 詩央里','本田 珠由記'
+    '櫻井 もも','鈴木 瞳美','谷崎 早耶','冨田 菜々風','永田 詩央里',
+    '林 澪花','本田 珠由記','宮野 陽菜','吉野 心春'
   ]},
   { key:'joy', label:'≒JOY', cls:'unit-joy', members:[
     '逢田 珠里依','天野 香乃愛','市原 愛弓','江角 怜音','大信田 美月',
@@ -266,16 +351,27 @@ const UNITS = [
   ]}
 ];
 
-const HORSES = [];
-{
-  let n = 1;
-  UNITS.forEach(u=>{
-    u.members.forEach(name=>{
-      HORSES.push({num:n, name, unit:u.key, cls:u.cls});
-      n++;
-    });
-  });
+/* 追加メンバー（最大10人、この端末のブラウザに保存） */
+const GUEST_MAX = 10;
+const GUEST_KEY = 'inoi-joy-quiz-guests';
+const GUEST_UNIT = { key:'guest', label:'追加メンバー', cls:'unit-guest', members:[] };
+try{
+  const saved = JSON.parse(localStorage.getItem(GUEST_KEY));
+  if(Array.isArray(saved)) GUEST_UNIT.members = saved.filter(x=>typeof x==='string' && x.trim()).slice(0, GUEST_MAX);
+}catch(e){}
+function saveGuests(){
+  try{ localStorage.setItem(GUEST_KEY, JSON.stringify(GUEST_UNIT.members)); }catch(e){}
 }
+function activeUnits(){ return GUEST_UNIT.members.length ? [...UNITS, GUEST_UNIT] : UNITS; }
+
+let HORSES = [];
+function buildHorses(){
+  HORSES = [];
+  activeUnits().forEach(u=>u.members.forEach(name=>{
+    HORSES.push({num:HORSES.length+1, name, unit:u.key, cls:u.cls});
+  }));
+}
+buildHorses();
 function horse(num){ return HORSES.find(h=>h.num===num); }
 
 const SUGGESTIONS = [
@@ -290,7 +386,9 @@ let screen = 'roster';        // roster | setup | ready | guess | reveal
 let round = 1;
 let answer = { title:'', order:[null,null,null] };
 let predictions = [];         // filled on entering guess screen
-const PRED_COUNT = 5;
+const PRED_COUNT = 10;       // 買い目の数
+let curPred = 0;              // 表示中の買い目
+let guestMsg = '';
 
 let picker = null; // {mode:'answer'|'pred', predIndex, slotIndex}
 let revealStage = 0;      // 0..3 = how many of 1st/2nd/3rd have been revealed
@@ -307,10 +405,13 @@ function newPredictions(){
 }
 
 /* ---------------- render root ---------------- */
+let lastScreen = null;
 function render(){
   const app = document.getElementById('app');
+  app.className = screen==='guess' ? 'guessing' : '';
   app.innerHTML = header() + body() + footer();
   attachEvents();
+  if(lastScreen!==screen){ window.scrollTo(0,0); lastScreen = screen; }
 }
 
 function stepIndex(){
@@ -358,8 +459,9 @@ function footer(){
     return `<div class="fixed-bar"><button class="btn btn-primary" id="btnToGuess">予想スタート ▶</button></div>`;
   }
   if(screen==='guess'){
-    const ok = predictions.some(p=>p.order.every(v=>v!==null));
-    return `<div class="fixed-bar"><button class="btn btn-primary" id="btnReveal" ${ok?'':'disabled'}>正解を発表する ▶</button></div>`;
+    const n = predictions.filter(isDone).length;
+    const next = curPred<PRED_COUNT-1 ? `<button class="btn btn-next" id="btnNext">次の買い目</button>` : '';
+    return `<div class="fixed-bar"><div class="foot-row">${next}<button class="btn btn-primary" id="btnReveal" ${n?'':'disabled'}>${n?n+'通りで':''}正解発表へ ▶</button></div></div>`;
   }
   if(screen==='reveal'){
     if(!resultsShown){
@@ -376,9 +478,9 @@ function rosterScreen(){
   let html = `<div class="content">
     <div class="panel">
       <h2>◆ RULES</h2>
-      <p class="lead">出題者がメンバーのランキングお題を決めて1〜3位を予想。回答者は5通りまで3連単（1着・2着・3着を的中順で予想）にチャレンジ。全員的中したら勝ち！飲み会のノリでどうぞ🍻</p>
+      <p class="lead">出題者がメンバーのランキングお題を決めて1〜3位を予想。回答者はマークシートで10通りまで3連単（1着・2着・3着を着順どおりに予想）にチャレンジ。全員的中したら勝ち！飲み会のノリでどうぞ🍻</p>
     </div>`;
-  UNITS.forEach(u=>{
+  activeUnits().filter(u=>u!==GUEST_UNIT).forEach(u=>{
     html += `<div class="unit-block ${u.cls}">
       <div class="unit-title"><span class="bar"></span>${u.label}</div>
       <div class="roster-grid">
@@ -389,8 +491,45 @@ function rosterScreen(){
       </div>
     </div>`;
   });
-  html += `</div>`;
+  html += guestBlock() + `</div>`;
   return html;
+}
+
+function guestBlock(){
+  const g = GUEST_UNIT.members, full = g.length>=GUEST_MAX;
+  const msg = guestMsg || (full ? '上限の10人まで追加しました' : `あと${GUEST_MAX-g.length}人追加できます`);
+  return `<div class="unit-block unit-guest" id="guestBlock">
+    <div class="unit-title"><span class="bar"></span>追加メンバー ${g.length}/${GUEST_MAX}</div>
+    <div class="guest-form">
+      <input type="text" id="guestInput" maxlength="12" autocomplete="off" enterkeyhint="done" aria-label="追加する人の名前" placeholder="名前を入力" ${full?'disabled':''}>
+      <button id="guestAdd" ${full?'disabled':''}>追加</button>
+    </div>
+    <div class="guest-msg ${guestMsg?'err':''}">${msg}</div>
+    <div class="roster-grid">
+      ${HORSES.filter(h=>h.unit==='guest').map((h,i)=>`<div class="horse"><div class="num">${h.num}</div><div class="name">${escapeHtml(h.name)}</div><button class="guest-del" data-i="${i}" aria-label="${escapeHtml(h.name)}を削除">×</button></div>`).join('')}
+    </div>
+  </div>`;
+}
+
+function addGuest(){
+  const name = document.getElementById('guestInput').value.trim();
+  if(!name || GUEST_UNIT.members.length>=GUEST_MAX) return;
+  const key = x=>x.replace(/\s/g,'');
+  const dup = HORSES.some(h=>key(h.name)===key(name));
+  guestMsg = dup ? '同じ名前がすでに出馬表にあります' : '';
+  if(!dup){ GUEST_UNIT.members.push(name); saveGuests(); buildHorses(); }
+  render();
+  const inp = document.getElementById('guestInput');
+  if(dup) inp.value = name;
+  if(!inp.disabled) inp.focus();
+}
+
+function removeGuest(i){
+  GUEST_UNIT.members.splice(i,1);
+  saveGuests(); buildHorses();
+  guestMsg = '';
+  answer.order = [null,null,null];   // 番号が詰まるので選び直し
+  render();
 }
 
 function slotHtml(mode, predIndex, slotIndex, order){
@@ -405,8 +544,8 @@ function slotHtml(mode, predIndex, slotIndex, order){
   const h = horse(val);
   return `<div class="slot filled ${h.cls}" data-mode="${mode}" data-pred="${predIndex}" data-slot="${slotIndex}">
     <div class="rank">${rankLabel}</div>
-    <div class="badge">${h.num}</div>
-    <div class="val">${h.name}</div>
+    <div class="badge num ${h.cls}">${h.num}</div>
+    <div class="val">${escapeHtml(h.name)}</div>
   </div>`;
 }
 
@@ -432,6 +571,7 @@ function setupScreen(){
         ${slotHtml('answer', 0, 2, answer.order)}
       </div>
     </div>
+    <button class="btn btn-ghost" id="btnToRoster">◀ 出馬表に戻る（メンバー追加）</button>
   </div>`;
 }
 
@@ -451,19 +591,69 @@ function guessScreen(){
       <div style="font-size:11px; color:var(--dim); letter-spacing:0.1em; margin-bottom:4px;">TITLE</div>
       <div style="font-size:15.5px; font-weight:700;">「${escapeHtml(answer.title)}」</div>
     </div>
-    <p class="lead" style="margin:0 0 12px;">最大5通りまで3連単を予想できます。1つ以上決めたら発表できます（空欄は未使用になります）。</p>`;
-  predictions.forEach((p, i)=>{
-    html += `<div class="pred-card">
-      <div class="pred-label"><span class="n">${i+1}</span>予想 ${i+1}</div>
-      <div class="slot-row">
-        ${slotHtml('pred', i, 0, p.order)}
-        ${slotHtml('pred', i, 1, p.order)}
-        ${slotHtml('pred', i, 2, p.order)}
-      </div>
-    </div>`;
+    <p class="lead" style="margin:0 0 6px;">1着・2着・3着を1人ずつマークしてください。買い目は10通りまで。3つそろった買い目だけが有効です。</p>
+    <div id="sheetTop"></div>
+    <div class="bet-bar" id="betBar">${betBar()}</div>
+    <div class="sheet">
+      <div class="sheet-top"><b>3連単</b><span>買い目 ${curPred+1}</span><button id="btnClear">マークを消す</button></div>`;
+  const order = predictions[curPred].order;
+  activeUnits().forEach(u=>{
+    html += `<div class="mk-row mk-head"><span>${u.label}</span><span>1着</span><span>2着</span><span>3着</span></div>`;
+    HORSES.filter(h=>h.unit===u.key).forEach(h=>{
+      html += `<div class="mk-row"><div class="mk-name">${escapeHtml(h.name)}</div>${[0,1,2].map(si=>
+        `<button class="mk ${order[si]===h.num?'on':''}" data-num="${h.num}" data-si="${si}" aria-pressed="${order[si]===h.num}" aria-label="${escapeHtml(h.name)} ${si+1}着"><i>${h.num}</i></button>`).join('')}</div>`;
+    });
   });
-  html += `</div>`;
+  html += `</div></div>`;
   return html;
+}
+
+function isDone(p){ return p.order.every(v=>v!==null); }
+
+function betBar(){
+  return `<div class="tabs">${predictions.map((p,i)=>{
+      const st = isDone(p) ? 'done' : (p.order.some(v=>v!==null) ? 'part' : '');
+      return `<button class="tab ${st} ${i===curPred?'cur':''}" data-i="${i}" aria-label="買い目${i+1}">${i+1}</button>`;
+    }).join('')}</div>
+    <div class="now">${predictions[curPred].order.map((v,i)=>`<div><small>${i+1}着</small>${v===null?'―':v+' '+escapeHtml(horse(v).name)}</div>`).join('')}</div>`;
+}
+
+function goPred(i){
+  curPred = i;
+  render();
+  const y = document.getElementById('sheetTop').getBoundingClientRect().top + window.scrollY;
+  if(window.scrollY>y) window.scrollTo(0,y);
+}
+
+/* マークの付け外し：各着順に1人、同じ人は1つの着順だけ */
+function toggleMark(num, si){
+  const order = predictions[curPred].order;
+  if(order[si]===num) order[si] = null;
+  else {
+    const old = order.indexOf(num);
+    if(old>=0) order[old] = null;
+    order[si] = num;
+  }
+  refreshGuess();
+}
+
+function refreshGuess(){
+  const order = predictions[curPred].order;
+  document.querySelectorAll('.mk').forEach(b=>{
+    const on = order[+b.dataset.si]===+b.dataset.num;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on);
+  });
+  document.getElementById('betBar').innerHTML = betBar();
+  document.querySelector('.fixed-bar').outerHTML = footer();
+  bindGuessBars();
+}
+
+function bindGuessBars(){
+  document.querySelectorAll('.tab').forEach(t=>{ t.onclick = ()=>goPred(+t.dataset.i); });
+  const next = document.getElementById('btnNext');
+  if(next) next.onclick = ()=>goPred(curPred+1);
+  document.getElementById('btnReveal').onclick = ()=>{ revealStage=0; resultsShown=false; screen='reveal'; render(); };
 }
 
 function revealScreen(){
@@ -474,7 +664,7 @@ function revealScreen(){
       podium += `<div class="slot-r ${h.cls}" style="animation-delay:0s;">
         <div class="rk">${label}</div>
         <div class="badge num">${h.num}</div>
-        <div class="nm">${h.name}</div>
+        <div class="nm">${escapeHtml(h.name)}</div>
       </div>`;
     } else {
       podium += `<div class="slot-r masked">
@@ -518,15 +708,15 @@ function revealScreen(){
       const stampText = exact ? '的中！' : (box ? '着順違い' : 'はずれ');
       html += `<div class="pred-card">
         <div class="stamp ${stampCls}">${stampText}</div>
-        <div class="pred-label"><span class="n">${i+1}</span>予想 ${i+1}</div>
+        <div class="pred-label"><span class="n">${i+1}</span>買い目 ${i+1}</div>
         <div class="slot-row">
           ${p.order.map((v,si)=>{
             const h = horse(v);
             const correct = v===answer.order[si];
             return `<div class="slot filled ${h.cls}" style="${correct?'box-shadow:0 0 0 2px var(--led) inset;':''}">
               <div class="rank">${['1着','2着','3着'][si]}</div>
-              <div class="badge">${h.num}</div>
-              <div class="val">${h.name}</div>
+              <div class="badge num ${h.cls}">${h.num}</div>
+              <div class="val">${escapeHtml(h.name)}</div>
             </div>`;
           }).join('')}
         </div>
@@ -554,7 +744,22 @@ function escapeHtml(s){
 /* ---------------- events ---------------- */
 function attachEvents(){
   const btnStart = document.getElementById('btnStart');
-  if(btnStart) btnStart.onclick = ()=>{ screen='setup'; render(); };
+  if(btnStart) btnStart.onclick = ()=>{ guestMsg=''; screen='setup'; render(); };
+
+  const guestInput = document.getElementById('guestInput');
+  if(guestInput){
+    document.getElementById('guestAdd').onclick = addGuest;
+    guestInput.onkeydown = e=>{ if(e.key==='Enter' && !e.isComposing && e.keyCode!==229) addGuest(); };
+    document.querySelectorAll('.guest-del').forEach(b=>{ b.onclick = ()=>removeGuest(+b.dataset.i); });
+  }
+  const btnToRoster = document.getElementById('btnToRoster');
+  if(btnToRoster) btnToRoster.onclick = ()=>{ screen='roster'; render(); };
+
+  if(screen==='guess'){
+    bindGuessBars();
+    document.querySelectorAll('.mk').forEach(b=>{ b.onclick = ()=>toggleMark(+b.dataset.num, +b.dataset.si); });
+    document.getElementById('btnClear').onclick = ()=>{ predictions[curPred].order=[null,null,null]; refreshGuess(); };
+  }
 
   const titleInput = document.getElementById('titleInput');
   if(titleInput){
@@ -564,7 +769,7 @@ function attachEvents(){
     c.onclick = ()=>{ answer.title = c.getAttribute('data-title'); render(); };
   });
 
-  document.querySelectorAll('.slot').forEach(s=>{
+  document.querySelectorAll('.slot[data-mode]').forEach(s=>{
     s.onclick = ()=>{
       const mode = s.getAttribute('data-mode');
       const predIndex = parseInt(s.getAttribute('data-pred'));
@@ -577,10 +782,7 @@ function attachEvents(){
   if(btnToReady) btnToReady.onclick = ()=>{ screen='ready'; render(); };
 
   const btnToGuess = document.getElementById('btnToGuess');
-  if(btnToGuess) btnToGuess.onclick = ()=>{ newPredictions(); screen='guess'; render(); };
-
-  const btnReveal = document.getElementById('btnReveal');
-  if(btnReveal) btnReveal.onclick = ()=>{ revealStage=0; resultsShown=false; screen='reveal'; render(); };
+  if(btnToGuess) btnToGuess.onclick = ()=>{ newPredictions(); curPred=0; screen='guess'; render(); };
 
   const btnRevealStep = document.getElementById('btnRevealStep');
   if(btnRevealStep) btnRevealStep.onclick = ()=>{
@@ -615,13 +817,13 @@ function openPicker(mode, predIndex, slotIndex){
   const currentVal = (mode==='answer' ? answer.order : predictions[predIndex].order)[slotIndex];
 
   let html = '';
-  UNITS.forEach(u=>{
+  activeUnits().forEach(u=>{
     html += `<div class="unit-title ${u.cls}" style="margin-top:14px;"><span class="bar"></span>${u.label}</div>`;
     HORSES.filter(h=>h.unit===u.key).forEach(h=>{
       const disabled = used.includes(h.num) && h.num!==currentVal;
       html += `<div class="ov-item ${disabled?'disabled':''}" data-num="${h.num}">
         <div class="num badge ${h.cls}" style="border-radius:50%; display:flex; align-items:center; justify-content:center;">${h.num}</div>
-        <div class="name">${h.name}</div>
+        <div class="name">${escapeHtml(h.name)}</div>
         ${h.num===currentVal ? '<div style="color:var(--led); font-size:18px;">✓</div>' : ''}
       </div>`;
     });
